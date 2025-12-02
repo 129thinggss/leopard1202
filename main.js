@@ -338,6 +338,7 @@ function setResultBackground(svgString) {
 // ---------- 전역 상태 ----------
 let currentLeopard = null;
 let archiveSortMode = "time-desc"; // 기본: 최근 순
+let archiveViewMode = "local";     // "local" = 내 Moments, "global" = 모두의 Moments
 
 // ---------- 지금의 호피 뽑기 ----------
 function generateLeopard() {
@@ -362,7 +363,7 @@ function generateLeopard() {
   const stats = [
     ["활기",    sliders.complexity],
     ["말랑함",  sliders.softness],
-    ["드러냄",sliders.display],
+    ["드러냄",  sliders.display],
     ["혼란도",  sliders.chaos],
     ["엉뚱함",  sliders.quirk],
     ["여유",    sliders.rest]
@@ -409,6 +410,7 @@ function saveToArchive(silent) {
     return;
   }
 
+  // 1) localStorage 저장 (내 Moments 용)
   const key = "leopardArchive";
   const raw = localStorage.getItem(key);
   let list = [];
@@ -420,6 +422,7 @@ function saveToArchive(silent) {
   if (list.length > 200) list = list.slice(list.length - 200);
   localStorage.setItem(key, JSON.stringify(list));
 
+  // 2) Firestore에 저장 (모두의 Moments 용)
   try {
     if (window.firebase && firebase.firestore) {
       const db = firebase.firestore();
@@ -430,6 +433,7 @@ function saveToArchive(silent) {
 
       db.collection("archives").add({
         thumbnailUrl: dataUrl,
+        svg: svgString, // svg도 함께 저장
         sliders: currentLeopard.sliders,
         engineParams: currentLeopard.engineParams,
         type: currentLeopard.type,
@@ -487,7 +491,7 @@ function saveCurrentAsPNG() {
 
 // ---------- 아카이브 항목을 Result 페이지로 복원 ----------
 function showArchiveLeopard(item) {
-  if (!item || !item.svg) return;
+  if (!item || !item.svg || !item.svg.trim().startsWith("<svg")) return;
 
   currentLeopard = {
     timestamp: item.timestamp || Date.now(),
@@ -512,7 +516,7 @@ function showArchiveLeopard(item) {
   const stats = [
     ["활기",    sliders.complexity ?? 0],
     ["말랑함",  sliders.softness   ?? 0],
-    ["드러냄",sliders.display    ?? 0],
+    ["드러냄",  sliders.display    ?? 0],
     ["혼란도",  sliders.chaos      ?? 0],
     ["엉뚱함",  sliders.quirk      ?? 0],
     ["여유",    sliders.rest       ?? 0]
@@ -605,34 +609,15 @@ function sortArchiveList(list, mode) {
   return arr;
 }
 
-// ---------- 아카이브 불러오기 (localStorage 기준) ----------
-function loadArchive() {
-  const key = "leopardArchive";
+// ---------- 공통 렌더링 함수 ----------
+function renderArchiveListFromArray(list) {
   const container = document.getElementById("archiveList");
   const archiveSection = document.getElementById("archive");
 
-  archiveSection.querySelectorAll(".archive-info, .archive-empty").forEach(el => el.remove());
+  archiveSection
+    .querySelectorAll(".archive-info, .archive-empty")
+    .forEach(el => el.remove());
   container.innerHTML = "";
-
-  const raw = localStorage.getItem(key);
-  if (!raw) {
-    const empty = document.createElement("p");
-    empty.className = "archive-empty";
-    empty.textContent = "아직 저장된 호피가 없습니다.";
-    archiveSection.insertBefore(empty, container);
-    return;
-  }
-
-  let list;
-  try {
-    list = JSON.parse(raw);
-  } catch (e) {
-    const empty = document.createElement("p");
-    empty.className = "archive-empty";
-    empty.textContent = "저장된 데이터를 읽을 수 없습니다.";
-    archiveSection.insertBefore(empty, container);
-    return;
-  }
 
   if (!Array.isArray(list) || list.length === 0) {
     const empty = document.createElement("p");
@@ -650,19 +635,31 @@ function loadArchive() {
   archiveSection.insertBefore(info, container);
 
   sorted.forEach(item => {
-    if (!item || !item.svg) return;
+    if (!item) return;
 
     const tile = document.createElement("div");
     tile.className = "archive-tile";
 
+    // 썸네일용 이미지 결정: svg xml 우선, 없으면 thumbnailUrl
+    let bgImageCss = null;
+
     try {
-      const encodedSvg = encodeURIComponent(item.svg)
-        .replace(/'/g, "%27")
-        .replace(/"/g, "%22");
-      tile.style.backgroundImage = `url("data:image/svg+xml,${encodedSvg}")`;
+      if (item.svg && item.svg.trim().startsWith("<svg")) {
+        const encodedSvg = encodeURIComponent(item.svg)
+          .replace(/'/g, "%27")
+          .replace(/"/g, "%22");
+        bgImageCss = `url("data:image/svg+xml,${encodedSvg}")`;
+      } else if (item.thumbnailUrl) {
+        bgImageCss = `url("${item.thumbnailUrl}")`;
+      } else if (item.svg && item.svg.startsWith("data:")) {
+        bgImageCss = `url("${item.svg}")`;
+      }
     } catch (e) {
-      return;
+      bgImageCss = null;
     }
+
+    if (!bgImageCss) return;
+    tile.style.backgroundImage = bgImageCss;
 
     const time = new Date(item.timestamp || Date.now());
     const timeStr = time.toLocaleString("ko-KR", {
@@ -678,12 +675,91 @@ function loadArchive() {
     `;
     tile.appendChild(overlay);
 
-    tile.addEventListener("click", () => {
-      showArchiveLeopard(item);
-    });
+    // svg가 있는(=새로 저장된) 데이터만 클릭 시 Detail로 이동
+    if (item.svg && item.svg.trim().startsWith("<svg")) {
+      tile.style.cursor = "pointer";
+      tile.addEventListener("click", () => {
+        showArchiveLeopard(item);
+      });
+    }
 
     container.appendChild(tile);
   });
+}
+
+// ---------- 로컬(내 Moments) 아카이브 불러오기 ----------
+function loadLocalArchive() {
+  const key = "leopardArchive";
+  const raw = localStorage.getItem(key);
+
+  if (!raw) {
+    renderArchiveListFromArray([]);
+    return;
+  }
+
+  let list;
+  try {
+    list = JSON.parse(raw);
+  } catch (e) {
+    renderArchiveListFromArray([]);
+    return;
+  }
+
+  if (!Array.isArray(list)) list = [];
+  renderArchiveListFromArray(list);
+}
+
+// ---------- 글로벌(모두의 Moments) 아카이브 불러오기 ----------
+async function loadGlobalArchive() {
+  if (!window.firebase || !firebase.firestore) {
+    renderArchiveListFromArray([]);
+    return;
+  }
+
+  const db = firebase.firestore();
+
+  let snap;
+  try {
+    snap = await db
+      .collection("archives")
+      .orderBy("createdAt", "desc")
+      .limit(200)
+      .get();
+  } catch (e) {
+    console.error("Firestore 불러오기 오류:", e);
+    renderArchiveListFromArray([]);
+    return;
+  }
+
+  if (snap.empty) {
+    renderArchiveListFromArray([]);
+    return;
+  }
+
+  const list = snap.docs.map(doc => {
+    const data = doc.data();
+    return {
+      timestamp: data.createdAt ? data.createdAt.toMillis() : Date.now(),
+      sliders: data.sliders || {},
+      engineParams: data.engineParams || null,
+      type: data.type || "",
+      line1: data.line1 || "",
+      line2: data.line2 || "",
+      svg: data.svg || "",
+      thumbnailUrl: data.thumbnailUrl || ""
+    };
+  });
+
+  renderArchiveListFromArray(list);
+}
+
+// ---------- 아카이브 불러오기 (뷰 모드에 따라) ----------
+function loadArchive() {
+  if (archiveViewMode === "global") {
+    loadGlobalArchive();
+  } else {
+    loadLocalArchive();
+  }
 }
 
 // ---------- 초기 로딩 ----------
@@ -705,6 +781,25 @@ window.addEventListener("load", () => {
   if (sortSelect) {
     sortSelect.addEventListener("change", (e) => {
       archiveSortMode = e.target.value;
+      loadArchive();
+    });
+  }
+
+  const viewMyBtn = document.getElementById("view-my");
+  const viewAllBtn = document.getElementById("view-all");
+
+  if (viewMyBtn && viewAllBtn) {
+    viewMyBtn.addEventListener("click", () => {
+      archiveViewMode = "local";
+      viewMyBtn.classList.add("active");
+      viewAllBtn.classList.remove("active");
+      loadArchive();
+    });
+
+    viewAllBtn.addEventListener("click", () => {
+      archiveViewMode = "global";
+      viewAllBtn.classList.add("active");
+      viewMyBtn.classList.remove("active");
       loadArchive();
     });
   }

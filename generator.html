@@ -109,22 +109,34 @@
       </p>
 
       <!-- 🔥 정렬 컨트롤 -->
-    <div class="archive-controls">
-  <span class="archive-controls-label">정렬 기준</span>
-  <div class="archive-sort-select">
-    <select id="archiveSort" class="archive-sort-pill">
-      <option value="time-desc">최신 순</option>
-      <option value="time-asc">오래된 순</option>
-      <option value="soft-desc">말랑한 순</option>
-      <option value="soft-asc">단단한 순</option>
-      <option value="chaos-desc">내적 폭풍 센 순</option>
-      <option value="chaos-asc">내적 폭풍 잔잔한 순</option>
-      <option value="rest-desc">여유 많은 순</option>
-      <option value="rest-asc">여유 없는 순</option>
-    </select>
+     <div class="archive-header-row">
+
+  <div class="archive-view-toggle">
+    <button id="view-my" class="view-pill active">내 Moments</button>
+    <button id="view-all" class="view-pill">모두의 Moments</button>
   </div>
+
+  <div class="archive-controls">
+    <span class="archive-controls-label">정렬 기준</span>
+    <div class="archive-sort-select">
+      <select id="archiveSort" class="archive-sort-pill">
+        <option value="time-desc">최신 순</option>
+        <option value="time-asc">오래된 순</option>
+        <option value="soft-desc">말랑한 순</option>
+        <option value="soft-asc">단단한 순</option>
+        <option value="chaos-desc">내적 폭풍 센 순</option>
+        <option value="chaos-asc">내적 폭풍 잔잔한 순</option>
+        <option value="rest-desc">여유 많은 순</option>
+        <option value="rest-asc">여유 없는 순</option>
+      </select>
+    </div>
+  </div>
+
 </div>
 
+
+      <!-- 🔍 보기 모드 탭: 내 것 vs 모두 -->
+  
       <div id="archiveList" class="archive-list"></div>
     </section>
   </main>

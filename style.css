@@ -665,4 +665,63 @@ input[type="range"] {
     height: 30px !important;
   }
 }
+/* ===== Moments 보기 모드 토글 ===== */
+
+.archive-view-toggle {
+  display: inline-flex;
+  gap: 8px;
+  margin: 18px 0 12px;
+}
+
+.view-pill {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  padding: 6px 18px;
+  background: #ffffff;
+  font-size: 13px;
+  line-height: 1;
+  color: #333;
+  cursor: pointer;
+  outline: none;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.04);
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s ease,
+    border-color 0.18s ease;
+}
+
+.view-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.06);
+  border-color: rgba(0, 0, 0, 0.18);
+}
+
+/* 선택된 상태 (사이트 상단 Moments 탭이랑 톤 맞춤) */
+.view-pill.active {
+  background: #111111;
+  color: #ffffff;
+  border-color: #111111;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.25);
+}
+
+.view-pill.active:hover {
+  transform: translateY(0); /* active일 때는 살짝 덜 떠 있게 */
+}
+/* ===== Moments 헤더: 보기모드 + 정렬기준 한 줄 ===== */
+
+.archive-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 20px 0 14px;
+  flex-wrap: wrap; /* 좁은 화면에선 자동으로 아래로 내려감 */
+}
+
+/* 기존 스타일 재사용 */
+.archive-view-toggle {
+  display: flex;
+  gap: 8px;
+}
 
